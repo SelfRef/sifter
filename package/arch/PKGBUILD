@@ -18,12 +18,7 @@ sha256sums=('SKIP')
 
 pkgver() {
 	cd "$_pkgbase"
-	# No tags yet: fall back to a commit-count version until the first release.
-	if _desc=$(git describe --long --tags --abbrev=7 2>/dev/null); then
-		printf '%s' "$_desc" | sed 's/\([^-]*-g\)/r\1/;s/-/./g;s/^v//'
-	else
-		printf '0.1.0.r%s.g%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
-	fi
+	git describe --long --tags --abbrev=7 | sed 's/\([^-]*-g\)/r\1/;s/-/./g;s/^v//'
 }
 
 prepare() {
