@@ -4,9 +4,7 @@ use std::path::{Path, PathBuf};
 use anyhow::Result;
 
 use crate::cli::{ConflictStrategy, NoDateStrategy};
-use crate::model::{
-    DateSource, MediaFile, MediaKind, Plan, PlanEntry, PlanStats, Resolution,
-};
+use crate::model::{DateSource, MediaFile, MediaKind, Plan, PlanEntry, PlanStats, Resolution};
 use crate::template::PathTemplate;
 
 /// Answers "what is already at this destination path" — a trait so the
@@ -161,14 +159,25 @@ pub fn build_plan(
             .live_pair
             .and_then(|id| pair_members.get(&id))
             .and_then(|m| m.iter().copied().find(|&j| j != i))
-            .filter(|&j| entries[j].is_none() && target_dir(&files[j], cfg).as_deref() == Some(&dir));
+            .filter(|&j| {
+                entries[j].is_none() && target_dir(&files[j], cfg).as_deref() == Some(&dir)
+            });
 
         let group: Vec<usize> = match partner {
             Some(j) => vec![i, j],
             None => vec![i],
         };
 
-        let resolved = resolve_group(&group, files, &dir, cfg.on_conflict, probe, &mut claimed, ask, &mut all_rename)?;
+        let resolved = resolve_group(
+            &group,
+            files,
+            &dir,
+            cfg.on_conflict,
+            probe,
+            &mut claimed,
+            ask,
+            &mut all_rename,
+        )?;
         for (j, entry) in group.into_iter().zip(resolved) {
             match entry.resolution {
                 Resolution::Fresh => stats.fresh += 1,
@@ -192,7 +201,11 @@ pub fn build_plan(
         .filter(|e| !e.resolution.is_skip() && e.dest.parent() == Some(unsorted_dir.as_path()))
         .count();
 
-    Ok(Plan { entries, unsupported, stats })
+    Ok(Plan {
+        entries,
+        unsupported,
+        stats,
+    })
 }
 
 fn target_dir(f: &MediaFile, cfg: &PlannerConfig) -> Option<PathBuf> {
@@ -262,7 +275,11 @@ fn resolve_group(
 
     // Step 2: at least one real conflict; apply the strategy to all
     // remaining members as a unit so pairs stay name-linked.
-    let effective = if *all_rename { ConflictStrategy::Rename } else { strategy };
+    let effective = if *all_rename {
+        ConflictStrategy::Rename
+    } else {
+        strategy
+    };
     let choice = match effective {
         ConflictStrategy::Skip => AskChoice::Skip,
         ConflictStrategy::Rename => AskChoice::Rename,
@@ -366,7 +383,11 @@ fn probe_dest(
 fn claim(claimed: &mut HashMap<PathBuf, Claim>, dest: &Path, f: &MediaFile) {
     claimed.insert(
         dest.to_path_buf(),
-        Claim { src: f.path.clone(), size: f.size, hash: None },
+        Claim {
+            src: f.path.clone(),
+            size: f.size,
+            hash: None,
+        },
     );
 }
 
@@ -421,14 +442,23 @@ mod tests {
 
     fn date(y: i32, m: u32, d: u32) -> DateTaken {
         DateTaken {
-            when: NaiveDate::from_ymd_opt(y, m, d).unwrap().and_hms_opt(12, 0, 0).unwrap(),
+            when: NaiveDate::from_ymd_opt(y, m, d)
+                .unwrap()
+                .and_hms_opt(12, 0, 0)
+                .unwrap(),
             source: DateSource::Metadata,
         }
     }
 
     fn media(path: &Path, kind: MediaKind, taken: Option<DateTaken>) -> MediaFile {
         let size = fs::metadata(path).map(|m| m.len()).unwrap_or(0);
-        MediaFile { path: path.to_path_buf(), kind, size, taken, live_pair: None }
+        MediaFile {
+            path: path.to_path_buf(),
+            kind,
+            size,
+            taken,
+            live_pair: None,
+        }
     }
 
     fn no_ask(_: &Path, _: &Path) -> AskChoice {
@@ -448,7 +478,12 @@ mod tests {
         let dest = tmp.path().join("lib");
         fs::create_dir_all(&src).unwrap();
         fs::create_dir_all(&dest).unwrap();
-        Setup { src, dest, template: PathTemplate::parse("{year}/{month}").unwrap(), _tmp: tmp }
+        Setup {
+            src,
+            dest,
+            template: PathTemplate::parse("{year}/{month}").unwrap(),
+            _tmp: tmp,
+        }
     }
 
     fn plan_with(s: &Setup, files: &[MediaFile], on_conflict: ConflictStrategy) -> Plan {
@@ -482,7 +517,11 @@ mod tests {
         fs::write(lib_dir.join("IMG_1.jpg"), b"same-bytes").unwrap();
         let files = vec![media(&a, MediaKind::Photo, Some(date(2023, 4, 7)))];
         // Duplicate wins regardless of the conflict strategy.
-        for strategy in [ConflictStrategy::Skip, ConflictStrategy::Rename, ConflictStrategy::Overwrite] {
+        for strategy in [
+            ConflictStrategy::Skip,
+            ConflictStrategy::Rename,
+            ConflictStrategy::Overwrite,
+        ] {
             let plan = plan_with(&s, &files, strategy);
             assert_eq!(plan.entries[0].resolution, Resolution::SkipDuplicate);
         }
@@ -555,11 +594,18 @@ mod tests {
         fs::write(&video, b"video").unwrap();
         let mut files = vec![
             media(&photo, MediaKind::Photo, Some(date(2023, 4, 30))),
-            media(&video, MediaKind::Video, Some(DateTaken {
-                // Straddles the month boundary; must follow the photo.
-                when: NaiveDate::from_ymd_opt(2023, 5, 1).unwrap().and_hms_opt(0, 1, 0).unwrap(),
-                source: DateSource::Metadata,
-            })),
+            media(
+                &video,
+                MediaKind::Video,
+                Some(DateTaken {
+                    // Straddles the month boundary; must follow the photo.
+                    when: NaiveDate::from_ymd_opt(2023, 5, 1)
+                        .unwrap()
+                        .and_hms_opt(0, 1, 0)
+                        .unwrap(),
+                    source: DateSource::Metadata,
+                }),
+            ),
         ];
         assert_eq!(pair_live_photos(&mut files), 1);
         assert_eq!(files[1].taken.unwrap().source, DateSource::LivePhotoPair);

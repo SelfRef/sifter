@@ -14,11 +14,7 @@ pub struct ExecOutcome {
 
 /// Carry out the actionable entries of a plan. Per-file errors are
 /// collected, not fatal. `progress` is called before each transfer.
-pub fn execute(
-    plan: &Plan,
-    copy: bool,
-    mut progress: impl FnMut(&PlanEntry),
-) -> ExecOutcome {
+pub fn execute(plan: &Plan, copy: bool, mut progress: impl FnMut(&PlanEntry)) -> ExecOutcome {
     let mut outcome = ExecOutcome::default();
     let mut made_dirs: HashSet<PathBuf> = HashSet::new();
 
@@ -48,7 +44,11 @@ fn transfer(entry: &PlanEntry, copy: bool, made_dirs: &mut HashSet<PathBuf>) -> 
     if copy {
         copy_via_part(&entry.src, &entry.dest)?;
     } else {
-        move_file(&entry.src, &entry.dest, entry.resolution == Resolution::Overwrite)?;
+        move_file(
+            &entry.src,
+            &entry.dest,
+            entry.resolution == Resolution::Overwrite,
+        )?;
     }
     Ok(())
 }

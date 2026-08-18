@@ -102,7 +102,10 @@ fn digit_runs(stem: &str) -> Vec<Run<'_>> {
                 i += 1;
             }
             let tight_sep = prev_end.is_some_and(|e| start - e == 1);
-            runs.push(Run { digits: &stem[start..i], tight_sep });
+            runs.push(Run {
+                digits: &stem[start..i],
+                tight_sep,
+            });
             prev_end = Some(i);
         } else {
             i += 1;
@@ -144,7 +147,11 @@ fn parse_split_time(runs: &[Run<'_>]) -> Option<NaiveTime> {
     if h.digits.len() != 2 || m.digits.len() != 2 || s.digits.len() != 2 {
         return None;
     }
-    NaiveTime::from_hms_opt(h.digits.parse().ok()?, m.digits.parse().ok()?, s.digits.parse().ok()?)
+    NaiveTime::from_hms_opt(
+        h.digits.parse().ok()?,
+        m.digits.parse().ok()?,
+        s.digits.parse().ok()?,
+    )
 }
 
 fn parse_unix(digits: &str, current_year: i32) -> Option<NaiveDateTime> {
@@ -171,23 +178,47 @@ mod tests {
 
     #[test]
     fn android_and_ios_patterns() {
-        assert_eq!(parse("IMG_20230101_120000"), Some("2023-01-01 12:00:00".into()));
-        assert_eq!(parse("VID_20230101_120000"), Some("2023-01-01 12:00:00".into()));
-        assert_eq!(parse("PXL_20230101_120000123"), Some("2023-01-01 12:00:00".into()));
-        assert_eq!(parse("VID20230101120000"), Some("2023-01-01 12:00:00".into()));
+        assert_eq!(
+            parse("IMG_20230101_120000"),
+            Some("2023-01-01 12:00:00".into())
+        );
+        assert_eq!(
+            parse("VID_20230101_120000"),
+            Some("2023-01-01 12:00:00".into())
+        );
+        assert_eq!(
+            parse("PXL_20230101_120000123"),
+            Some("2023-01-01 12:00:00".into())
+        );
+        assert_eq!(
+            parse("VID20230101120000"),
+            Some("2023-01-01 12:00:00".into())
+        );
         assert_eq!(parse("20230101_120000"), Some("2023-01-01 12:00:00".into()));
     }
 
     #[test]
     fn messenger_patterns() {
-        assert_eq!(parse("IMG-20230101-WA0012"), Some("2023-01-01 00:00:00".into()));
-        assert_eq!(parse("signal-2023-01-01-12-00-00"), Some("2023-01-01 12:00:00".into()));
+        assert_eq!(
+            parse("IMG-20230101-WA0012"),
+            Some("2023-01-01 00:00:00".into())
+        );
+        assert_eq!(
+            parse("signal-2023-01-01-12-00-00"),
+            Some("2023-01-01 12:00:00".into())
+        );
     }
 
     #[test]
     fn screenshot_and_iso_patterns() {
-        assert_eq!(parse("Screenshot_20230101-120000"), Some("2023-01-01 12:00:00".into()));
-        assert_eq!(parse("2023-01-01 12.00.00"), Some("2023-01-01 12:00:00".into()));
+        assert_eq!(
+            parse("Screenshot_20230101-120000"),
+            Some("2023-01-01 12:00:00".into())
+        );
+        assert_eq!(
+            parse("2023-01-01 12.00.00"),
+            Some("2023-01-01 12:00:00".into())
+        );
         assert_eq!(parse("2023-01-01"), Some("2023-01-01 00:00:00".into()));
     }
 
@@ -209,6 +240,9 @@ mod tests {
 
     #[test]
     fn invalid_time_degrades_to_midnight() {
-        assert_eq!(parse("IMG_20230101_996000"), Some("2023-01-01 00:00:00".into()));
+        assert_eq!(
+            parse("IMG_20230101_996000"),
+            Some("2023-01-01 00:00:00".into())
+        );
     }
 }

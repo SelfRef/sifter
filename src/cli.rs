@@ -4,7 +4,11 @@ use anyhow::{bail, Result};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
 #[derive(Parser, Debug)]
-#[command(name = "sifter", version, about = "Organize photos, videos and audio into a date-structured library")]
+#[command(
+    name = "sifter",
+    version,
+    about = "Organize photos, videos and audio into a date-structured library"
+)]
 pub struct Cli {
     #[command(subcommand)]
     pub command: Command,
@@ -73,12 +77,16 @@ impl OrganizeArgs {
     pub fn paths(&self) -> Result<(PathBuf, PathBuf)> {
         let src = match (&self.src, &self.from) {
             (Some(p), None) | (None, Some(p)) => p.clone(),
-            (None, None) => bail!("missing source folder: pass it as the first argument or with --from"),
+            (None, None) => {
+                bail!("missing source folder: pass it as the first argument or with --from")
+            }
             (Some(_), Some(_)) => unreachable!("clap conflicts_with"),
         };
         let dest = match (&self.dest, &self.to) {
             (Some(p), None) | (None, Some(p)) => p.clone(),
-            (None, None) => bail!("missing destination folder: pass it as the second argument or with --to"),
+            (None, None) => {
+                bail!("missing destination folder: pass it as the second argument or with --to")
+            }
             (Some(_), Some(_)) => unreachable!("clap conflicts_with"),
         };
         Ok((src, dest))

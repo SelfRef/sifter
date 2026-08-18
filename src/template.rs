@@ -26,8 +26,18 @@ pub struct PathTemplate {
 }
 
 const MONTH_NAMES: [&str; 12] = [
-    "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December",
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
 ];
 
 impl PathTemplate {
@@ -108,7 +118,10 @@ mod tests {
     use chrono::NaiveDate;
 
     fn date() -> NaiveDateTime {
-        NaiveDate::from_ymd_opt(2023, 4, 7).unwrap().and_hms_opt(9, 30, 0).unwrap()
+        NaiveDate::from_ymd_opt(2023, 4, 7)
+            .unwrap()
+            .and_hms_opt(9, 30, 0)
+            .unwrap()
     }
 
     #[test]
@@ -120,13 +133,19 @@ mod tests {
     #[test]
     fn mixed_literals_and_tokens() {
         let t = PathTemplate::parse("{year}/{year}-{month}-{day}").unwrap();
-        assert_eq!(t.render(date(), MediaKind::Photo), PathBuf::from("2023/2023-04-07"));
+        assert_eq!(
+            t.render(date(), MediaKind::Photo),
+            PathBuf::from("2023/2023-04-07")
+        );
     }
 
     #[test]
     fn type_and_names() {
         let t = PathTemplate::parse("{type}/{year}/{month_name}").unwrap();
-        assert_eq!(t.render(date(), MediaKind::Video), PathBuf::from("Videos/2023/April"));
+        assert_eq!(
+            t.render(date(), MediaKind::Video),
+            PathBuf::from("Videos/2023/April")
+        );
         let t = PathTemplate::parse("{year_short}").unwrap();
         assert_eq!(t.render(date(), MediaKind::Photo), PathBuf::from("23"));
     }

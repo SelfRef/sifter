@@ -57,14 +57,20 @@ pub fn plausible(dt: NaiveDateTime, current_year: i32) -> bool {
 /// bare `2023-04-07`, bare year `2023`.
 pub(crate) fn parse_date_text(s: &str) -> Option<NaiveDateTime> {
     let s = s.trim();
-    for fmt in ["%Y:%m:%d %H:%M:%S", "%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S"] {
+    for fmt in [
+        "%Y:%m:%d %H:%M:%S",
+        "%Y-%m-%d %H:%M:%S",
+        "%Y-%m-%dT%H:%M:%S",
+    ] {
         // Truncate subsecond/timezone tails by taking the first 19 chars.
         let head: String = s.chars().take(19).collect();
         if let Ok(dt) = NaiveDateTime::parse_from_str(&head, fmt) {
             return Some(dt);
         }
     }
-    if let Ok(d) = chrono::NaiveDate::parse_from_str(&s.chars().take(10).collect::<String>(), "%Y-%m-%d") {
+    if let Ok(d) =
+        chrono::NaiveDate::parse_from_str(&s.chars().take(10).collect::<String>(), "%Y-%m-%d")
+    {
         return d.and_hms_opt(0, 0, 0);
     }
     if s.len() == 4 {
@@ -85,7 +91,10 @@ mod tests {
         assert!(parse_date_text("2023-04-07T09:30:00.123Z").is_some());
         assert!(parse_date_text("2023-04-07").is_some());
         assert_eq!(
-            parse_date_text("2023").unwrap().format("%Y-%m-%d").to_string(),
+            parse_date_text("2023")
+                .unwrap()
+                .format("%Y-%m-%d")
+                .to_string(),
             "2023-01-01"
         );
         assert!(parse_date_text("not a date").is_none());

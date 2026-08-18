@@ -63,7 +63,14 @@ pub fn run(args: &OrganizeArgs) -> Result<ExitStatus> {
     };
 
     // Preflight report
-    report::preflight(&plan, &dest, &args.template, args.copy, args.on_conflict, args.on_no_date);
+    report::preflight(
+        &plan,
+        &dest,
+        &args.template,
+        args.copy,
+        args.on_conflict,
+        args.on_no_date,
+    );
     match &args.verbose {
         None => {}
         Some(None) => {
@@ -75,7 +82,11 @@ pub fn run(args: &OrganizeArgs) -> Result<ExitStatus> {
                 .with_context(|| format!("creating log file {}", log_path.display()))?;
             report::write_mappings(&plan, &mut file)
                 .with_context(|| format!("writing mappings to {}", log_path.display()))?;
-            println!("Wrote {} planned mappings to {}", plan.entries.len(), log_path.display());
+            println!(
+                "Wrote {} planned mappings to {}",
+                plan.entries.len(),
+                log_path.display()
+            );
         }
     }
 
@@ -137,10 +148,18 @@ fn validate_paths(src: &Path, dest: &Path) -> Result<()> {
         bail!("source and destination are the same directory");
     }
     if dest_canon.starts_with(&src_canon) {
-        bail!("destination {} is inside source {}", dest_canon.display(), src_canon.display());
+        bail!(
+            "destination {} is inside source {}",
+            dest_canon.display(),
+            src_canon.display()
+        );
     }
     if src_canon.starts_with(&dest_canon) {
-        bail!("source {} is inside destination {}", src_canon.display(), dest_canon.display());
+        bail!(
+            "source {} is inside destination {}",
+            src_canon.display(),
+            dest_canon.display()
+        );
     }
     Ok(())
 }
@@ -164,7 +183,10 @@ fn extract_dates(
             .extract(&sf.path, sf.kind)
             .map(|(when, source)| DateTaken { when, source });
         if taken.is_none() && on_no_date == NoDateStrategy::Mtime {
-            taken = mtime_of(&sf.path).map(|when| DateTaken { when, source: DateSource::Mtime });
+            taken = mtime_of(&sf.path).map(|when| DateTaken {
+                when,
+                source: DateSource::Mtime,
+            });
         }
         files.push(MediaFile {
             path: sf.path,

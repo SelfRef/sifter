@@ -6,7 +6,9 @@ use predicates::str::contains;
 use tempfile::TempDir;
 
 fn fixture(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(name)
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures")
+        .join(name)
 }
 
 struct World {
@@ -20,7 +22,11 @@ fn world() -> World {
     let src = tmp.path().join("src");
     let lib = tmp.path().join("lib");
     fs::create_dir_all(&src).unwrap();
-    World { src, lib, _tmp: tmp }
+    World {
+        src,
+        lib,
+        _tmp: tmp,
+    }
 }
 
 fn stage(w: &World, fixture_name: &str, as_name: &str) {
@@ -64,7 +70,9 @@ fn undated_files_follow_on_no_date() {
     stage(&w, "noexif.jpg", "noexif.jpg");
 
     // Default: skip, source stays.
-    organize(&w, &["--yes"]).success().stdout(contains("Nothing to do."));
+    organize(&w, &["--yes"])
+        .success()
+        .stdout(contains("Nothing to do."));
     assert!(w.src.join("noexif.jpg").is_file());
     assert!(!w.lib.exists());
 
@@ -110,12 +118,18 @@ fn conflicts_default_to_skip_and_rename_adds_suffix() {
 
     organize(&w, &["--yes", "--copy"]).success();
     // Default skip: destination untouched, source still present.
-    assert_eq!(fs::read(occupied.join("exif_2021.jpg")).unwrap(), b"different bytes");
+    assert_eq!(
+        fs::read(occupied.join("exif_2021.jpg")).unwrap(),
+        b"different bytes"
+    );
     assert!(!occupied.join("exif_2021_1.jpg").exists());
 
     organize(&w, &["--yes", "--copy", "--on-conflict", "rename"]).success();
     assert!(occupied.join("exif_2021_1.jpg").is_file());
-    assert_eq!(fs::read(occupied.join("exif_2021.jpg")).unwrap(), b"different bytes");
+    assert_eq!(
+        fs::read(occupied.join("exif_2021.jpg")).unwrap(),
+        b"different bytes"
+    );
 }
 
 #[test]
@@ -125,7 +139,9 @@ fn live_photo_pair_lands_together() {
     stage(&w, "exif_2021.jpg", "IMG_5.jpg");
     stage(&w, "live_partner.mov", "IMG_5.mov");
 
-    organize(&w, &["--yes"]).success().stdout(contains("Live Photo pairs: 1"));
+    organize(&w, &["--yes"])
+        .success()
+        .stdout(contains("Live Photo pairs: 1"));
     assert!(w.lib.join("2021/06/IMG_5.jpg").is_file());
     assert!(w.lib.join("2021/06/IMG_5.mov").is_file());
     assert!(!w.lib.join("2022").exists());
@@ -136,7 +152,11 @@ fn custom_template() {
     let w = world();
     stage(&w, "exif_2021.jpg", "exif_2021.jpg");
 
-    organize(&w, &["--yes", "--template", "{type}/{year}/{year}-{month}-{day}"]).success();
+    organize(
+        &w,
+        &["--yes", "--template", "{type}/{year}/{year}-{month}-{day}"],
+    )
+    .success();
     assert!(w.lib.join("Photos/2021/2021-06-15/exif_2021.jpg").is_file());
 }
 
@@ -147,7 +167,9 @@ fn top_level_by_default_recursive_with_flag() {
     fs::create_dir_all(&sub).unwrap();
     fs::copy(fixture("exif_2021.jpg"), sub.join("nested.jpg")).unwrap();
 
-    organize(&w, &["--dry-run"]).success().stdout(contains("0 media files found"));
+    organize(&w, &["--dry-run"])
+        .success()
+        .stdout(contains("0 media files found"));
     organize(&w, &["--yes", "-r"]).success();
     assert!(w.lib.join("2021/06/nested.jpg").is_file());
 }
@@ -168,7 +190,15 @@ fn verbose_writes_mappings_to_file_instead_of_stdout() {
 
     let logged = fs::read_to_string(&log).unwrap();
     let header = logged.lines().next().unwrap();
-    for col in ["TYPE", "SIZE", "DATE", "DATE FROM", "RESOLUTION", "SOURCE", "DESTINATION"] {
+    for col in [
+        "TYPE",
+        "SIZE",
+        "DATE",
+        "DATE FROM",
+        "RESOLUTION",
+        "SOURCE",
+        "DESTINATION",
+    ] {
         assert!(header.contains(col), "missing column {col} in {header:?}");
     }
     let row = logged.lines().nth(1).unwrap();
@@ -215,13 +245,19 @@ fn rejects_unknown_template_token() {
 }
 
 trait AndContains {
-    fn and_contains(self, s: &str) -> predicates::boolean::AndPredicate<Self, predicates::str::ContainsPredicate, str>
+    fn and_contains(
+        self,
+        s: &str,
+    ) -> predicates::boolean::AndPredicate<Self, predicates::str::ContainsPredicate, str>
     where
         Self: Sized + predicates::Predicate<str>;
 }
 
 impl<P: predicates::Predicate<str>> AndContains for P {
-    fn and_contains(self, s: &str) -> predicates::boolean::AndPredicate<Self, predicates::str::ContainsPredicate, str> {
+    fn and_contains(
+        self,
+        s: &str,
+    ) -> predicates::boolean::AndPredicate<Self, predicates::str::ContainsPredicate, str> {
         predicates::prelude::PredicateBooleanExt::and(self, contains(s))
     }
 }

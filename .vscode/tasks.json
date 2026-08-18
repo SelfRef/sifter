@@ -1,0 +1,73 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "build",
+			"type": "shell",
+			"command": "cargo",
+			"args": ["build"],
+			"problemMatcher": ["$rustc"],
+			"group": {
+				"kind": "build",
+				"isDefault": true
+			},
+			"detail": "cargo build"
+		},
+		{
+			"label": "test",
+			"type": "shell",
+			"command": "cargo",
+			"args": ["test"],
+			"problemMatcher": ["$rustc"],
+			"group": {
+				"kind": "test",
+				"isDefault": true
+			},
+			"detail": "cargo test (unit + integration suite)"
+		},
+		{
+			"label": "run: dry-run on sample folder",
+			"type": "shell",
+			"command": "cargo",
+			"args": [
+				"run",
+				"--",
+				"organize",
+				"${input:srcDir}",
+				"${input:destDir}",
+				"--dry-run",
+				"-r",
+				"-v"
+			],
+			"problemMatcher": ["$rustc"],
+			"group": "none",
+			"detail": "cargo run -- organize <src> <dest> --dry-run -r -v (prompts for folders)"
+		},
+		{
+			"label": "release: push master → release",
+			"type": "shell",
+			"command": "git",
+			"args": [
+				"push",
+				"--force",
+				"origin",
+				"master:release"
+			],
+			"problemMatcher": [],
+			"group": "none",
+			"detail": "Force-update the remote 'release' branch to the current master commit (no checkout). Triggers the Release workflow."
+		}
+	],
+	"inputs": [
+		{
+			"id": "srcDir",
+			"type": "promptString",
+			"description": "Source folder to organize"
+		},
+		{
+			"id": "destDir",
+			"type": "promptString",
+			"description": "Destination library folder"
+		}
+	]
+}

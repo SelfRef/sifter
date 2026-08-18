@@ -20,7 +20,11 @@ pub fn preflight(
 
     let mut kinds: Vec<String> = Vec::new();
     if s.photos + s.raw > 0 {
-        let raw = if s.raw > 0 { format!("  ({} RAW)", s.raw) } else { String::new() };
+        let raw = if s.raw > 0 {
+            format!("  ({} RAW)", s.raw)
+        } else {
+            String::new()
+        };
         kinds.push(format!("Photos {}{}", s.photos + s.raw, raw));
     }
     if s.videos > 0 {
@@ -40,9 +44,17 @@ pub fn preflight(
         println!("  {label:<26}{count:>6}  {note}");
     };
     let actionable = s.fresh + s.renamed + s.overwrites;
-    row(&format!("New files to {verb}:"), actionable, &format!("({})", human_bytes(s.total_bytes)));
+    row(
+        &format!("New files to {verb}:"),
+        actionable,
+        &format!("({})", human_bytes(s.total_bytes)),
+    );
     if s.skipped_duplicates > 0 {
-        row("Already in library:", s.skipped_duplicates, "(identical content, will skip)");
+        row(
+            "Already in library:",
+            s.skipped_duplicates,
+            "(identical content, will skip)",
+        );
     }
     let conflicts = s.renamed + s.overwrites + s.skipped_conflicts;
     if conflicts > 0 {
@@ -128,8 +140,15 @@ pub fn write_mappings(plan: &Plan, out: &mut dyn std::io::Write) -> std::io::Res
         ]);
     }
 
-    const HEADER: [&str; 7] =
-        ["TYPE", "SIZE", "DATE", "DATE FROM", "RESOLUTION", "SOURCE", "DESTINATION"];
+    const HEADER: [&str; 7] = [
+        "TYPE",
+        "SIZE",
+        "DATE",
+        "DATE FROM",
+        "RESOLUTION",
+        "SOURCE",
+        "DESTINATION",
+    ];
     let mut widths: [usize; 7] = HEADER.map(str::len);
     for row in &rows {
         for (w, cell) in widths.iter_mut().zip(row) {
@@ -142,15 +161,30 @@ pub fn write_mappings(plan: &Plan, out: &mut dyn std::io::Write) -> std::io::Res
         writeln!(
             out,
             "{:<tw$}  {:>sw$}  {:<cw$}  {:<dw$}  {:<rw$}  {:<pw$}  {}",
-            cells[0], cells[1], cells[2], cells[3], cells[4], cells[5], cells[6],
-            tw = widths[0], sw = widths[1], cw = widths[2], dw = widths[3],
-            rw = widths[4], pw = widths[5],
+            cells[0],
+            cells[1],
+            cells[2],
+            cells[3],
+            cells[4],
+            cells[5],
+            cells[6],
+            tw = widths[0],
+            sw = widths[1],
+            cw = widths[2],
+            dw = widths[3],
+            rw = widths[4],
+            pw = widths[5],
         )
     };
 
     write_row(out, HEADER)?;
     for row in &rows {
-        write_row(out, [&row[0], &row[1], &row[2], &row[3], &row[4], &row[5], &row[6]])?;
+        write_row(
+            out,
+            [
+                &row[0], &row[1], &row[2], &row[3], &row[4], &row[5], &row[6],
+            ],
+        )?;
     }
     writeln!(out)
 }
@@ -210,7 +244,11 @@ fn ext_summary(paths: &[std::path::PathBuf]) -> String {
 }
 
 fn files_n(n: usize) -> String {
-    if n == 1 { "1 file".to_string() } else { format!("{n} files") }
+    if n == 1 {
+        "1 file".to_string()
+    } else {
+        format!("{n} files")
+    }
 }
 
 pub fn human_bytes(b: u64) -> String {

@@ -5,10 +5,16 @@ use walkdir::WalkDir;
 
 use crate::model::MediaKind;
 
-const PHOTO_EXTS: &[&str] = &["jpg", "jpeg", "png", "heic", "heif", "tif", "tiff", "webp", "gif"];
+const PHOTO_EXTS: &[&str] = &[
+    "jpg", "jpeg", "png", "heic", "heif", "tif", "tiff", "webp", "gif",
+];
 const RAW_EXTS: &[&str] = &["dng", "cr2", "cr3", "nef", "arw", "orf", "rw2", "raf"];
-const VIDEO_EXTS: &[&str] = &["mp4", "mov", "mkv", "avi", "3gp", "webm", "m4v", "mts", "wmv"];
-const AUDIO_EXTS: &[&str] = &["mp3", "m4a", "wav", "ogg", "flac", "opus", "amr", "aac", "wma"];
+const VIDEO_EXTS: &[&str] = &[
+    "mp4", "mov", "mkv", "avi", "3gp", "webm", "m4v", "mts", "wmv",
+];
+const AUDIO_EXTS: &[&str] = &[
+    "mp3", "m4a", "wav", "ogg", "flac", "opus", "amr", "aac", "wma",
+];
 
 pub fn classify(path: &Path) -> Option<MediaKind> {
     let ext = path.extension()?.to_str()?.to_ascii_lowercase();
@@ -45,7 +51,11 @@ pub struct ScanResult {
 /// (dot-prefixed) are ignored — phones and OSes litter them with
 /// thumbnails and trash (.thumbnails, .trashed-*, .DS_Store).
 pub fn scan(root: &Path, recursive: bool) -> Result<ScanResult> {
-    anyhow::ensure!(root.is_dir(), "source is not a directory: {}", root.display());
+    anyhow::ensure!(
+        root.is_dir(),
+        "source is not a directory: {}",
+        root.display()
+    );
 
     let mut result = ScanResult::default();
     let depth = if recursive { usize::MAX } else { 1 };

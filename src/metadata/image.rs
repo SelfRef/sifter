@@ -12,9 +12,13 @@ pub fn extract(parser: &mut MediaParser, path: &Path) -> Option<NaiveDateTime> {
     let ms = MediaSource::seekable(file).ok()?;
     let iter: ExifIter = parser.parse_exif(ms).ok()?;
     let exif: Exif = iter.into();
-    [ExifTag::DateTimeOriginal, ExifTag::CreateDate, ExifTag::ModifyDate]
-        .into_iter()
-        .find_map(|tag| exif.get(tag).and_then(entry_to_naive))
+    [
+        ExifTag::DateTimeOriginal,
+        ExifTag::CreateDate,
+        ExifTag::ModifyDate,
+    ]
+    .into_iter()
+    .find_map(|tag| exif.get(tag).and_then(entry_to_naive))
 }
 
 pub(super) fn entry_to_naive(value: &nom_exif::EntryValue) -> Option<NaiveDateTime> {
