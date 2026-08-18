@@ -52,6 +52,7 @@ pub fn run(args: &OrganizeArgs) -> Result<ExitStatus> {
         template: &template,
         on_conflict: args.on_conflict,
         on_no_date: args.on_no_date,
+        stamp_date: args.stamp_date,
     };
     let plan = match planner::build_plan(&files, scan.unsupported, &cfg, &FsProbe, &mut ask_user) {
         Ok(plan) => plan,

@@ -76,6 +76,13 @@ pub fn preflight(
     if s.to_unsorted > 0 {
         row("Going to unsorted/:", s.to_unsorted, "(no capture date)");
     }
+    if s.stamped > 0 {
+        row(
+            "Date added to name:",
+            s.stamped,
+            "(no date in original name)",
+        );
+    }
     if !plan.unsupported.is_empty() {
         row(
             "Unsupported (left as-is):",

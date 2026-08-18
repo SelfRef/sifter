@@ -58,6 +58,10 @@ pub struct OrganizeArgs {
     #[arg(short, long, default_value = "{year}/{month}")]
     pub template: String,
 
+    /// Append the capture date to file names that don't already contain one
+    #[arg(short, long)]
+    pub stamp_date: bool,
+
     /// Scan subfolders of the source folder too
     #[arg(short, long)]
     pub recursive: bool,

@@ -102,6 +102,8 @@ pub struct PlanStats {
     pub skipped_conflicts: usize,
     pub skipped_no_date: usize,
     pub to_unsorted: usize,
+    /// Files whose destination name got the capture date appended.
+    pub stamped: usize,
     pub dated_metadata: usize,
     pub dated_filename: usize,
     pub dated_mtime: usize,

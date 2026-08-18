@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-08-18
+
+### Added
+
+- **`-s/--stamp-date`** — append the capture date (`_YYYYMMDD_HHMMSS`) to file
+  names that carry no date of their own, leaving names that already have one
+  (`IMG_20230101_120000.jpg`) untouched, so repeated runs never stamp twice.
+  The stamped name is what duplicate detection, conflict handling and Live
+  Photo pairing all work on, and the pre-flight report counts the renames.
+
+[0.1.1]: https://github.com/SelfRef/sifter/releases/tag/v0.1.1
+
 ## [0.1.0] - 2026-08-18
 
 First release. A single `sifter` binary with one subcommand.

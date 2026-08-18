@@ -41,6 +41,7 @@ Proceed with moving 771 files? [y/N]
 | `-o, --on-conflict <skip\|rename\|overwrite\|ask>` | `skip` | What to do when a *different* file with the same name exists |
 | `-d, --on-no-date <skip\|mtime\|unsorted>` | `skip` | What to do with files whose capture date can't be determined |
 | `-t, --template <TPL>` | `{year}/{month}` | Destination directory layout |
+| `-s, --stamp-date` | off | Append the capture date to file names that don't already contain one |
 | `-r, --recursive` | top level only | Scan subfolders of the source too |
 | `-y, --yes` | off | Skip the confirmation prompt (needed in scripts) |
 | `-v, --verbose[=FILE]` | off | Table of every planned mapping (type, size, date source, resolution, paths); with `=FILE`, written to that file instead of stdout |
@@ -56,6 +57,16 @@ Proceed with moving 771 files? [y/N]
 3. **Neither found** — the file is skipped (default), stamped with its
    filesystem mtime (`--on-no-date mtime`), or moved to `<DEST>/unsorted/`
    (`--on-no-date unsorted`).
+
+### Date-stamped names
+
+With `--stamp-date`, a file whose name carries no date of its own is renamed
+to `<name>_YYYYMMDD_HHMMSS.<ext>` on the way into the library — `IMG_0001.jpg`
+taken on 2023-04-07 12:00:00 lands as `IMG_0001_20230407_120000.jpg`. Names
+that already contain a recognizable date (`IMG_20230101_120000.jpg`,
+`PXL_…`, `signal-2023-01-01-…`) are left untouched, so nothing gets stamped
+twice. Live Photo pairs keep matching names, and duplicate and conflict
+detection both use the stamped name.
 
 ### Duplicates and conflicts
 

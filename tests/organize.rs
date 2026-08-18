@@ -148,6 +148,23 @@ fn live_photo_pair_lands_together() {
 }
 
 #[test]
+fn stamp_date_appends_capture_date_to_undated_names() {
+    let w = world();
+    stage(&w, "exif_2021.jpg", "exif_2021.jpg");
+    stage(&w, "noexif.jpg", "IMG_20230101_120000.jpg");
+
+    organize(&w, &["--yes", "--stamp-date"]).success();
+
+    // No date in the name: the capture date is appended.
+    assert!(w
+        .lib
+        .join("2021/06/exif_2021_20210615_103000.jpg")
+        .is_file());
+    // Name already carries a date: left as it was.
+    assert!(w.lib.join("2023/01/IMG_20230101_120000.jpg").is_file());
+}
+
+#[test]
 fn custom_template() {
     let w = world();
     stage(&w, "exif_2021.jpg", "exif_2021.jpg");

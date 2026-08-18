@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use anyhow::Result;
+use chrono::Datelike;
 
 use crate::cli::{ConflictStrategy, NoDateStrategy};
 use crate::model::{DateSource, MediaFile, MediaKind, Plan, PlanEntry, PlanStats, Resolution};
@@ -54,6 +55,33 @@ pub struct PlannerConfig<'a> {
     pub template: &'a PathTemplate,
     pub on_conflict: ConflictStrategy,
     pub on_no_date: NoDateStrategy,
+    pub stamp_date: bool,
+}
+
+/// Destination file name for a source file: its own name, or — with
+/// `--stamp-date` — the name with `_YYYYMMDD_HHMMSS` appended when it
+/// carries no date of its own.
+fn dest_name(f: &MediaFile, stamp: bool, current_year: i32) -> String {
+    let name = f
+        .path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or_default()
+        .to_string();
+    if !stamp {
+        return name;
+    }
+    let (Some(taken), Some(stem)) = (f.taken, f.path.file_stem().and_then(|s| s.to_str())) else {
+        return name;
+    };
+    if crate::metadata::date_from_filename(stem, current_year).is_some() {
+        return name;
+    }
+    let stamp = taken.when.format("%Y%m%d_%H%M%S");
+    match f.path.extension().and_then(|e| e.to_str()) {
+        Some(ext) => format!("{stem}_{stamp}.{ext}"),
+        None => format!("{stem}_{stamp}"),
+    }
 }
 
 /// Detect Live Photo pairs: exactly one photo and one video sharing a
@@ -117,6 +145,14 @@ pub fn build_plan(
     let mut stats = PlanStats::default();
     let mut all_rename = false;
 
+    // Destination names are decided up-front so conflict and duplicate
+    // detection see the final (possibly date-stamped) name.
+    let current_year = chrono::Local::now().year();
+    let names: Vec<String> = files
+        .iter()
+        .map(|f| dest_name(f, cfg.stamp_date, current_year))
+        .collect();
+
     // Pairs are resolved jointly so a rename keeps their stems in sync.
     let mut pair_members: HashMap<usize, Vec<usize>> = HashMap::new();
     for (i, f) in files.iter().enumerate() {
@@ -171,6 +207,7 @@ pub fn build_plan(
         let resolved = resolve_group(
             &group,
             files,
+            &names,
             &dir,
             cfg.on_conflict,
             probe,
@@ -189,6 +226,9 @@ pub fn build_plan(
             }
             if !entry.resolution.is_skip() {
                 stats.total_bytes += entry.size;
+                if names[j] != entry.src.file_name().unwrap_or_default().to_string_lossy() {
+                    stats.stamped += 1;
+                }
             }
             entries[j] = Some(entry);
         }
@@ -231,6 +271,7 @@ fn skip_entry(f: &MediaFile, resolution: Resolution) -> PlanEntry {
 fn resolve_group(
     group: &[usize],
     files: &[MediaFile],
+    names: &[String],
     dir: &Path,
     strategy: ConflictStrategy,
     probe: &dyn DestProbe,
@@ -245,7 +286,7 @@ fn resolve_group(
 
     for (gi, &i) in group.iter().enumerate() {
         let f = &files[i];
-        let dest = dir.join(f.path.file_name().unwrap());
+        let dest = dir.join(&names[i]);
         match probe_dest(&dest, f, probe, claimed) {
             DestState::Free => pending.push(gi),
             DestState::Duplicate => {
@@ -266,7 +307,7 @@ fn resolve_group(
         // All pending members land freely at their plain names.
         for gi in pending {
             let f = &files[group[gi]];
-            let dest = dir.join(f.path.file_name().unwrap());
+            let dest = dir.join(&names[group[gi]]);
             claim(claimed, &dest, f);
             out[gi] = Some(entry_for(f, dest, Resolution::Fresh));
         }
@@ -286,7 +327,7 @@ fn resolve_group(
         ConflictStrategy::Overwrite => AskChoice::Overwrite,
         ConflictStrategy::Ask => {
             let f = &files[group[pending[0]]];
-            let dest = dir.join(f.path.file_name().unwrap());
+            let dest = dir.join(&names[group[pending[0]]]);
             match ask(&f.path, &dest) {
                 AskChoice::AllRename => {
                     *all_rename = true;
@@ -302,18 +343,19 @@ fn resolve_group(
         AskChoice::Skip => {
             for gi in pending {
                 let f = &files[group[gi]];
-                let dest = dir.join(f.path.file_name().unwrap());
+                let dest = dir.join(&names[group[gi]]);
                 out[gi] = Some(entry_for(f, dest, Resolution::SkipConflict));
             }
         }
         AskChoice::Overwrite => {
             for gi in pending {
                 let f = &files[group[gi]];
-                let dest = dir.join(f.path.file_name().unwrap());
+                let dest = dir.join(&names[group[gi]]);
                 // Overwriting a path another source already claimed in this
                 // run would silently drop that file; rename instead.
                 let resolution = if claimed.contains_key(&dest) {
-                    let (dest_n, n) = find_suffix(&[(f, dir)], probe, claimed)[0].clone();
+                    let (dest_n, n) =
+                        find_suffix(&[(names[group[gi]].as_str(), dir)], probe, claimed)[0].clone();
                     claim(claimed, &dest_n, f);
                     out[gi] = Some(entry_for(f, dest_n, Resolution::Renamed(n)));
                     continue;
@@ -326,8 +368,10 @@ fn resolve_group(
         }
         AskChoice::Rename => {
             // One shared suffix for the whole group keeps pair stems equal.
-            let targets: Vec<(&MediaFile, &Path)> =
-                pending.iter().map(|&gi| (&files[group[gi]], dir)).collect();
+            let targets: Vec<(&str, &Path)> = pending
+                .iter()
+                .map(|&gi| (names[group[gi]].as_str(), dir))
+                .collect();
             let renamed = find_suffix(&targets, probe, claimed);
             for (&gi, (dest, n)) in pending.iter().zip(renamed) {
                 let f = &files[group[gi]];
@@ -405,7 +449,7 @@ fn entry_for(f: &MediaFile, dest: PathBuf, resolution: Resolution) -> PlanEntry 
 /// Smallest n >= 1 such that every member's suffixed name is free both on
 /// disk and in the in-run claim set.
 fn find_suffix(
-    targets: &[(&MediaFile, &Path)],
+    targets: &[(&str, &Path)],
     probe: &dyn DestProbe,
     claimed: &HashMap<PathBuf, Claim>,
 ) -> Vec<(PathBuf, u32)> {
@@ -413,7 +457,7 @@ fn find_suffix(
     loop {
         let candidates: Vec<PathBuf> = targets
             .iter()
-            .map(|(f, dir)| dir.join(suffixed_name(&f.path, n)))
+            .map(|(name, dir)| dir.join(suffixed_name(name, n)))
             .collect();
         if candidates
             .iter()
@@ -425,11 +469,10 @@ fn find_suffix(
     }
 }
 
-fn suffixed_name(src: &Path, n: u32) -> String {
-    let stem = src.file_stem().and_then(|s| s.to_str()).unwrap_or("file");
-    match src.extension().and_then(|e| e.to_str()) {
-        Some(ext) => format!("{stem}_{n}.{ext}"),
-        None => format!("{stem}_{n}"),
+fn suffixed_name(name: &str, n: u32) -> String {
+    match name.rsplit_once('.') {
+        Some((stem, ext)) if !stem.is_empty() => format!("{stem}_{n}.{ext}"),
+        _ => format!("{name}_{n}"),
     }
 }
 
@@ -490,6 +533,7 @@ mod tests {
         let cfg = PlannerConfig {
             dest_root: &s.dest,
             template: &s.template,
+            stamp_date: false,
             on_conflict,
             on_no_date: NoDateStrategy::Skip,
         };
@@ -622,6 +666,84 @@ mod tests {
         assert_eq!(plan.entries[1].dest, s.dest.join("2023/04/IMG_5_1.mov"));
     }
 
+    fn plan_stamped(s: &Setup, files: &[MediaFile]) -> Plan {
+        let cfg = PlannerConfig {
+            dest_root: &s.dest,
+            template: &s.template,
+            stamp_date: true,
+            on_conflict: ConflictStrategy::Rename,
+            on_no_date: NoDateStrategy::Skip,
+        };
+        build_plan(files, Vec::new(), &cfg, &FsProbe, &mut no_ask).unwrap()
+    }
+
+    #[test]
+    fn stamp_date_appends_only_to_undated_names() {
+        let s = setup();
+        let plain = s.src.join("IMG_0001.jpg");
+        let already_dated = s.src.join("IMG_20230101_120000.jpg");
+        fs::write(&plain, b"a").unwrap();
+        fs::write(&already_dated, b"b").unwrap();
+        let files = vec![
+            media(&plain, MediaKind::Photo, Some(date(2023, 4, 7))),
+            media(&already_dated, MediaKind::Photo, Some(date(2023, 4, 7))),
+        ];
+
+        let plan = plan_stamped(&s, &files);
+        assert_eq!(
+            plan.entries[0].dest,
+            s.dest.join("2023/04/IMG_0001_20230407_120000.jpg")
+        );
+        // The name already carries a date, so it is left alone.
+        assert_eq!(
+            plan.entries[1].dest,
+            s.dest.join("2023/04/IMG_20230101_120000.jpg")
+        );
+        assert_eq!(plan.stats.stamped, 1);
+    }
+
+    #[test]
+    fn stamp_date_conflicts_use_the_stamped_name() {
+        let s = setup();
+        let a = s.src.join("IMG_0001.jpg");
+        fs::write(&a, b"new").unwrap();
+        let lib_dir = s.dest.join("2023/04");
+        fs::create_dir_all(&lib_dir).unwrap();
+        fs::write(lib_dir.join("IMG_0001_20230407_120000.jpg"), b"old").unwrap();
+        let files = vec![media(&a, MediaKind::Photo, Some(date(2023, 4, 7)))];
+
+        let plan = plan_stamped(&s, &files);
+        assert_eq!(plan.entries[0].resolution, Resolution::Renamed(1));
+        assert_eq!(
+            plan.entries[0].dest,
+            s.dest.join("2023/04/IMG_0001_20230407_120000_1.jpg")
+        );
+    }
+
+    #[test]
+    fn stamp_date_keeps_live_pair_names_in_sync() {
+        let s = setup();
+        let photo = s.src.join("IMG_5.heic");
+        let video = s.src.join("IMG_5.mov");
+        fs::write(&photo, b"photo").unwrap();
+        fs::write(&video, b"video").unwrap();
+        let mut files = vec![
+            media(&photo, MediaKind::Photo, Some(date(2023, 4, 7))),
+            media(&video, MediaKind::Video, Some(date(2023, 5, 1))),
+        ];
+        pair_live_photos(&mut files);
+
+        let plan = plan_stamped(&s, &files);
+        assert_eq!(
+            plan.entries[0].dest,
+            s.dest.join("2023/04/IMG_5_20230407_120000.heic")
+        );
+        assert_eq!(
+            plan.entries[1].dest,
+            s.dest.join("2023/04/IMG_5_20230407_120000.mov")
+        );
+    }
+
     #[test]
     fn no_date_skip_and_unsorted() {
         let s = setup();
@@ -635,6 +757,7 @@ mod tests {
         let cfg = PlannerConfig {
             dest_root: &s.dest,
             template: &s.template,
+            stamp_date: false,
             on_conflict: ConflictStrategy::Skip,
             on_no_date: NoDateStrategy::Unsorted,
         };

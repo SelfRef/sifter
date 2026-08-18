@@ -2,7 +2,7 @@
 
 _pkgbase=sifter
 pkgname="$_pkgbase-git"
-pkgver=0.1.0.r0.g0000000
+pkgver=0.1.1
 pkgrel=1
 pkgdesc='Catalog photos, videos and audio into a date-structured library by capture date'
 arch=('x86_64' 'aarch64')
